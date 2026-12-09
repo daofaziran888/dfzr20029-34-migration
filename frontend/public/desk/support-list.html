@@ -1,0 +1,22 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#166554"><title>值班支持清单 · 故障采集回写</title>
+<link rel="stylesheet" href="./desk.css"><link rel="stylesheet" href="./diagnostic.css">
+</head>
+<body><main>
+  <header>
+    <a href="/desk/index.html" data-testid="back-desk">返回研判台</a>
+    <h1>值班支持清单</h1>
+    <p>故障诊断结果在领取方结案/回写时写入；每条记录的归属与实际同意共享的授权窗口一致。</p>
+  </header>
+  <section>
+    <div class="controls">
+      <button type="button" id="refresh-list" class="diag-primary" data-testid="refresh-support-list">刷新清单</button>
+      <a href="/desk/support.html" class="secondary btn-link-ish" data-testid="go-support-console">打开值班支持端</a>
+      <a href="/desk/handover.html" class="secondary btn-link-ish" data-testid="go-handover-console">打开交接端</a>
+    </div>
+    <output id="list-status" aria-live="polite"></output>
+    <div id="support-list" class="support-list" data-testid="support-list"></div>
+  </section>
+</main>
+<script type="module" src="./support-list.js"></script></body></html>

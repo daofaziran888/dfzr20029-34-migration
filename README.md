@@ -81,3 +81,48 @@ npm run dev
 ## 工作台使用
 
 分类器在本机用带标签的反馈样本构建 TF-IDF 向量，按余弦相似度寻找邻近样本。样本不足或类别分数接近时转人工复核，复核记录会进入后续预测。无需模型密钥。
+
+## 研判台故障快照与安全交付
+
+研判台是静态页面 `frontend/public/desk/index.html`（访问 `/` 会自动跳转），原有「用户原文」编辑框（`#message`）与「近期反馈」历史列表保持不变。新增的故障快照能力全部由用户主动触发，**快照生成不会调用 `/api/triage/predict`**。
+
+### 隐私不变量
+
+- 快照只包含结构诊断信息：模块、当前办理阶段、错误类别/代码、出错控件、控件状态，以及各字段「字段名 + 是否已填写」。
+- 未发送原文（编辑框内容）只用于判断草稿字段是否已填写，服务端不存储、不回显；从历史反馈/办理记录取数时也只取字段填写状态，不拷贝任何文本值。
+- 预览 DOM、下载正文（txt/json）、元素属性与响应头均不含私有原文或操作期间输入的独有词组（如 `TEST-41`）；下载由服务端脱敏生成。
+- 已授权诊断副本为只读，没有任何更新/删除入口，也不会改写原反馈或原办理记录。
+
+### 页面与端入口
+
+| 页面 | 路径 | 角色与范围 |
+| --- | --- | --- |
+| 研判台（生成预览/下载/授权/继续交付/撤回/取消/回执） | `/desk/index.html` | 值班员本人 |
+| 值班支持端 | `/desk/support.html?delivery_no=DL-…&token=cst_…` | support，`full` 完整允许字段，可领取、结案 |
+| 交接端 | `/desk/handover.html?delivery_no=DL-…&token=cht_…` | successor，`slim` 精简字段，可领取、结案 |
+| 值班支持清单 | `/desk/support-list.html` | 回写记录及归属窗口 |
+
+关键 `data-testid`：`draft-input`、`generate-snapshot`、`snapshot-preview`、`pv-module/pv-stage/pv-error-category/pv-control/pv-control-state/pv-fields`、`download-snapshot`、`history-snapshot-{id}`、`readback-delivery-no`、`readback-query`、`delivery-no`、`consent-support`、`consent-successor`、`continue-delivery`、`cancel-delivery`、`claim-token-support`、`claim-token-successor`、`revoke-successor`、`pause-first-success`、`notification-list`、`console-open/console-claim/console-close`、`writeback-attribution`。
+
+### 后端接口（`app/diagnostic.py`，内存加锁仓库）
+
+规范前缀 `/api/diagnostic`，并提供无 `/diagnostic` 的短别名（`/api/snapshots`、`/api/deliveries`、`/api/claims`、`/api/support-list` 等）与 `/api/triage/...` 同义别名：
+
+- `POST /snapshots`：生成脱敏快照（`source_kind=triage|module|draft`、`source_id`、`draft_text` 仅用于填写状态、控件/类别/状态上下文）；返回 `snapshot_id` 与原交付号 `delivery_no`。
+- `GET /snapshots/{id}`、`GET /snapshots/{id}/download?format=txt|json`：只读回查与下载。
+- `GET /by-delivery/{delivery_no}`（或 `/deliveries/{no}/record`）：按原交付号只读回查快照、两方授权范围与状态、通知、回写归属。
+- `POST /deliveries/{no}/continue`（同义 `/authorize`）：按 `consents` 签发同一交付号下两方独立授权与独立领取凭据；本轮 `copies_limit=1`，策略 `first_claim_wins`。
+- `GET /claims/{token}`：凭凭据按范围打开快照（不消耗领取）；`POST /claims` 或 `POST /claims/{token}/redeem`：领取唯一副本并生成回执与成功通知；同凭据重复领取幂等，另一方领取返回 `409 COPY_LIMIT_REACHED`。
+- `POST /notifications/{id}/pause|resume|send`、`POST /deliveries/{no}/pause-notifications`、`POST /deliveries/{no}/flush-notifications`：成功通知/延迟回执的暂停、恢复与排队送达。
+- `POST /grants/{grant_ref}/revoke`（`grant_ref` 可为 grant_id、token 或 `交付号:party`；另有 `/deliveries/{no}/grants/{party}/revoke`）：撤回未领取方资格，之后领取返回 `403 GRANT_REVOKED`；已生成只读记录仍可回查。
+- `POST /deliveries/{no}/cancel`：取消交付，未领取授权作废、排队/暂停回执全部取消且不可再送达，只读快照保留。
+- `POST /claims/{token}/close`（或 `/deliveries/{no}/close`、`/support-list/writeback`）：领取并结案/回写值班支持清单；清单行的 `consent_window_id` 与 `attribution_party/scope` 由服务端按**实际领取并同意共享的授权窗口**派生，客户端不能指定归属；full 窗口回写完整诊断字段，slim 窗口只回写精简字段。
+- `GET /support-list`：支持清单；`GET /meta`：两方、范围字段与控件/类别目录。
+
+并发两次快照各自携带 `snapshot_id` 与选中的 `source_id`，服务端不保留“当前选中”全局态；取消一笔交付只影响该交付号，不会发送其草稿（草稿本就不落库）或其延迟回执。
+
+### 自检
+
+- 后端领域流程：`backend/.venv/bin/python /workspace/tmp_verify/verify_flow.py`（67 项断言）。
+- 既有后端测试：`cd backend && .venv/bin/python -m pytest tests/test_backend.py -q`（24 项）。
+- 浏览器端到端：启动后端（`./run.sh`）与前端（`npm run dev`）后，用 `/opt/fe29-browser/bin/python /workspace/tmp_verify/e2e_desk.py` 跑完整 `TEST-41` 场景（67 项 Playwright 断言，使用系统 `/usr/bin/chromium`）。

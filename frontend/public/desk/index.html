@@ -1,19 +1,20 @@
 <!doctype html><html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#166554"><title>网络舆情智能预警平台</title><link rel="stylesheet" href="./desk.css">
-</head><body><main><header><a href="/source">业务模块</a><h1>网络舆情智能预警平台</h1><p>输入一条反馈，核对相近样本，复核后用于后续分类。</p></header>
+<meta name="theme-color" content="#166554"><title>网络舆情智能预警平台 · 研判台</title><link rel="stylesheet" href="./desk.css"><link rel="stylesheet" href="./diagnostic.css">
+</head><body><main><header><a href="/source">业务模块</a><a href="/desk/support.html" data-testid="header-support-link">值班支持端</a><h1>网络舆情智能预警平台 · 研判台</h1><p>输入一条反馈，核对相近样本，复核后用于后续分类。故障诊断预览只描述模块、阶段与出错控件，不会带走未发送的原文。</p></header>
 <output id="status" aria-live="polite"></output><section>
   <h2>分析反馈</h2>
   <form id="form">
     <label
       >用户原文<textarea
         id="message"
+        data-testid="draft-input"
         minlength="2"
         maxlength="1500"
         required
         placeholder="例如：登录页面收不到验证码"
       ></textarea></label
-    ><button>预测主题</button>
+    ><button type="submit" data-testid="predict-button">预测主题</button>
   </form>
 </section>
 <section id="result" hidden>
@@ -21,12 +22,121 @@
   <p id="prediction"></p>
   <p id="example"></p>
   <form id="review">
-    <label>人工确认的主题<select id="label"></select></label
-    ><button>保存复核</button>
+    <label>人工确认的主题<select id="label" data-testid="review-label"></select></label
+    ><button type="submit">保存复核</button>
   </form>
 </section>
+
+<section id="diag-section" class="diag-section" data-testid="snapshot-desk" aria-labelledby="diag-title">
+  <h2 id="diag-title">故障诊断快照 · 安全预览与交付</h2>
+  <p class="diag-hint">在上方「用户原文」框填写但尚未发送的内容会保留在编辑框中；诊断副本只记录模块、当前办理阶段、出错控件、控件状态与各字段是否已填写，<b>不含原文</b>。快照由你主动生成，不会发起情感预测。</p>
+
+  <div class="diag-context">
+    <label class="diag-field-control">出错控件
+      <select id="diag-control" data-testid="diag-control">
+        <option>用户原文输入框</option>
+        <option>研判意见输入框</option>
+        <option>研判标签下拉框</option>
+        <option>舆情编号输入框</option>
+        <option>提交预测按钮</option>
+        <option>保存复核按钮</option>
+        <option>状态流转控件</option>
+      </select>
+    </label>
+    <label class="diag-field-control">错误类别
+      <select id="diag-category" data-testid="diag-category">
+        <option>必填项缺失</option>
+        <option>格式校验失败</option>
+        <option>状态流转非法</option>
+        <option>提交超时</option>
+        <option>权限不足</option>
+        <option>结果回写失败</option>
+        <option>控件状态异常</option>
+      </select>
+    </label>
+    <label class="diag-field-control">控件状态
+      <select id="diag-state" data-testid="diag-state">
+        <option>未填写</option>
+        <option selected>已填写待提交</option>
+        <option>校验未通过</option>
+        <option>已禁用</option>
+        <option>提交失败</option>
+        <option>处理中</option>
+      </select>
+    </label>
+    <label class="diag-field-control diag-source-field">当前办理来源
+      <select id="diag-source" data-testid="diag-source"></select>
+    </label>
+  </div>
+
+  <div class="controls diag-actions">
+    <button type="button" id="diag-generate" class="diag-primary" data-testid="generate-snapshot">生成快照 · 诊断预览</button>
+    <button type="button" id="diag-download" class="secondary" data-testid="download-snapshot" disabled>下载诊断副本</button>
+    <button type="button" id="diag-refresh-history" class="secondary" data-testid="refresh-history">刷新历史记录</button>
+  </div>
+  <output id="diag-status" class="diag-status" aria-live="polite"></output>
+
+  <div id="diag-preview" class="diag-preview" data-testid="snapshot-preview" hidden></div>
+
+  <details class="diag-cards-details" open>
+    <summary>本次会话生成的快照（并发时各自区分选中的办理）</summary>
+    <div id="diag-cards" class="diag-cards" data-testid="snapshot-cards"></div>
+  </details>
+
+  <div class="diag-readback">
+    <h3>按原交付号只读回查</h3>
+    <div class="controls">
+      <input id="diag-readback-no" data-testid="readback-delivery-no" placeholder="输入交付号，如 DL-20261208-0001" autocomplete="off" />
+      <button type="button" id="diag-readback-btn" class="secondary" data-testid="readback-query">回查交付范围</button>
+    </div>
+    <div id="diag-readback-result" class="diag-readback-result" data-testid="readback-result"></div>
+  </div>
+
+  <div id="diag-delivery" class="diag-delivery" data-testid="delivery-panel" hidden>
+    <h3>同一交付号的两方授权与交付</h3>
+    <p class="diag-delivery-line">
+      交付号：<strong id="diag-delivery-no" data-testid="delivery-no"></strong>
+      <span id="diag-delivery-status" class="diag-status-badge" data-testid="delivery-status"></span>
+    </p>
+    <label class="diag-consent">
+      <input type="checkbox" id="consent-support" data-testid="consent-support" checked />
+      <span>同意把诊断交给<b>值班支持</b>：读取<b>完整允许字段</b>，签发独立领取凭据</span>
+    </label>
+    <label class="diag-consent">
+      <input type="checkbox" id="consent-successor" data-testid="consent-successor" checked />
+      <span>仅批准<b>第二位接班人（交接端）</b>读取<b>精简字段</b>，签发另一套独立领取凭据</span>
+    </label>
+    <p class="diag-limit">用户限定本轮只交付一份副本：两方凭据先到先得，系统在尚未收到两端回执时安排实际领取人。</p>
+    <div class="controls diag-actions">
+      <button type="button" id="continue-delivery" class="diag-primary" data-testid="continue-delivery">继续交付</button>
+      <button type="button" id="cancel-delivery" class="secondary" data-testid="cancel-delivery">取消交付</button>
+      <button type="button" id="refresh-delivery" class="secondary" data-testid="refresh-delivery">刷新交付状态</button>
+    </div>
+
+    <div id="grant-cards" class="grant-cards" data-testid="grant-cards"></div>
+
+    <div class="notification-panel" id="notification-panel" data-testid="notification-panel">
+      <h4>回执与成功通知</h4>
+      <div class="controls">
+        <button type="button" id="pause-first-success" class="secondary" data-testid="pause-first-success">暂停先到一方的成功通知</button>
+        <button type="button" id="flush-notifications" class="secondary" data-testid="flush-notifications">送达排队回执</button>
+      </div>
+      <ul id="notification-list" class="notification-list" data-testid="notification-list"></ul>
+    </div>
+  </div>
+
+  <p class="diag-end-links">
+    两端打开本轮快照：
+    <a href="/desk/support.html" target="_blank" rel="noopener" data-testid="link-support-console">值班支持端（完整字段）</a>
+    ·
+    <a href="/desk/handover.html" target="_blank" rel="noopener" data-testid="link-handover-console">交接端（精简字段）</a>
+    ·
+    <a href="/desk/support-list.html" target="_blank" rel="noopener" data-testid="link-support-list">值班支持清单</a>
+  </p>
+</section>
+
 <section>
-  <h2>近期反馈</h2>
-  <div id="items"></div>
+  <h2>近期反馈（历史记录）</h2>
+  <div id="items" data-testid="history-list"></div>
 </section>
 </main><script type="module" src="./main.js"></script></body></html>

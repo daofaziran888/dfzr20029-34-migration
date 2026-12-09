@@ -1,0 +1,58 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#166554"><title>值班支持端 · 故障快照</title>
+<link rel="stylesheet" href="./desk.css"><link rel="stylesheet" href="./diagnostic.css">
+</head>
+<body data-party="support"><main>
+  <header>
+    <a href="/desk/index.html" data-testid="back-desk">返回研判台</a>
+    <h1 id="console-title" data-testid="console-title">值班支持端</h1>
+    <p id="console-sub"></p>
+    <p><span id="console-party-badge" class="diag-status-badge" data-testid="console-party-badge"></span>
+      <span id="console-scope-hint" class="diag-muted"></span></p>
+  </header>
+
+  <section>
+    <h2>凭据打开本轮快照</h2>
+    <form id="cred-form">
+      <label>交付号
+        <input id="cred-delivery" data-testid="console-delivery-no" placeholder="DL-20261208-0001" autocomplete="off">
+      </label>
+      <label>独立领取凭据
+        <input id="cred-token" data-testid="console-token" autocomplete="off" spellcheck="false">
+      </label>
+      <div class="controls">
+        <button type="submit" data-testid="console-open">打开本轮快照</button>
+      </div>
+    </form>
+    <output id="console-status" aria-live="polite"></output>
+    <div id="console-error" data-testid="console-error"></div>
+  </section>
+
+  <section id="console-view" data-testid="console-view" hidden>
+    <h2>本轮诊断副本 <span id="console-scope" class="scope-badge" data-testid="console-scope"></span></h2>
+    <p class="diag-muted">交付号 <strong id="console-delivery" data-testid="console-delivery"></strong> ·
+      授权状态 <strong id="console-grant-status" data-testid="console-grant-status"></strong></p>
+    <div id="console-snapshot" data-testid="console-snapshot"></div>
+    <div class="controls console-actions">
+      <button type="button" id="claim-btn" class="diag-primary" data-testid="console-claim">领取本轮副本</button>
+      <label class="console-resolution">处理结论（结案时回写支持清单，可选）
+        <input id="resolution" data-testid="console-resolution" placeholder="例如：已定位控件异常并通知修复">
+      </label>
+      <button type="button" id="close-btn" class="secondary" data-testid="console-close">结案并回写支持清单</button>
+      <button type="button" id="record-btn" class="secondary" data-testid="console-record">查看交付范围</button>
+    </div>
+    <div id="console-receipt" data-testid="console-receipt"></div>
+    <div id="console-writeback" data-testid="console-writeback"></div>
+    <div id="console-record" class="console-record" data-testid="console-record-box" hidden></div>
+  </section>
+
+  <section>
+    <p class="diag-end-links">
+      <a href="/desk/support-list.html" data-testid="link-support-list-console">查看值班支持清单</a>
+      · <a href="/desk/handover.html">切换到交接端</a>
+      · <a href="/desk/index.html">回到研判台</a>
+    </p>
+  </section>
+</main>
+<script type="module" src="./console.js"></script></body></html>

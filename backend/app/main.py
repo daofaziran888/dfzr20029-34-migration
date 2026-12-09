@@ -9,6 +9,9 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.triage_feature import router as feature_router
+from app.diagnostic import alias_router as diagnostic_alias_router
+from app.diagnostic import router as diagnostic_router
+from app.diagnostic import triage_alias_router as triage_diagnostic_router
 from app.config import settings
 from app.routers import ROUTERS
 from app.store import store
@@ -38,5 +41,10 @@ def overview() -> dict[str, object]:
 # 资源路由含 /api/{module}，必须放在 health / overview 之后注册，
 # 否则固定路径会被动态路径抢先匹配。
 app.include_router(feature_router)
+# 故障快照/交付路由含 /api/snapshots、/api/deliveries 等单段别名，
+# 必须先于通用资源路由注册，避免被 /api/{module} 动态路由吞掉。
+app.include_router(diagnostic_router)
+app.include_router(diagnostic_alias_router)
+app.include_router(triage_diagnostic_router)
 for module in ROUTERS:
     app.include_router(module.router)
